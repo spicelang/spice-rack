@@ -20,6 +20,8 @@ const db = {
   password: process.env.E2E_DB_PASSWORD || 'rack',
   database: dbName,
   connectionLimit: 4,
+  // The throw-away test database listens on loopback without TLS; newer mysql2 releases refuse the caching_sha2_password handshake otherwise
+  allowPublicKeyRetrieval: true,
 };
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -12,6 +12,8 @@ export function createPool(dbConfig) {
     password: dbConfig.password,
     database: dbConfig.database,
     connectionLimit: dbConfig.connectionLimit,
+    // Only set by the e2e test (throw-away database without TLS); production keeps mysql2's secure default
+    allowPublicKeyRetrieval: dbConfig.allowPublicKeyRetrieval,
     charset: 'utf8mb4',
     timezone: 'Z',
     dateStrings: true,
