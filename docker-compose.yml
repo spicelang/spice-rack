@@ -35,6 +35,8 @@ services:
       DB_USER: rack
       DB_PASSWORD: ${DB_PASSWORD}
       DB_NAME: rack
+      # The database is only reachable over the private compose network, so fetching its RSA key without TLS is acceptable
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}

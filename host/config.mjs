@@ -9,6 +9,10 @@ function int(name, fallback) {
   return Number.isFinite(value) ? value : fallback;
 }
 
+function flag(name) {
+  return env[name] === '1' || env[name] === 'true';
+}
+
 const baseUrl = (env.BASE_URL || `http://localhost:${int('PORT', 8080)}`).replace(/\/+$/, '');
 
 export const config = {
@@ -30,6 +34,9 @@ export const config = {
     password: env.DB_PASSWORD || '',
     database: env.DB_NAME || 'rack',
     connectionLimit: int('DB_POOL_SIZE', 10),
+    // mysql2 refuses to fetch the server's RSA key (caching_sha2_password) over a connection without TLS. Only enable this
+    // when the database is reached over a trusted network such as the private docker network of the compose files.
+    allowPublicKeyRetrieval: flag('DB_ALLOW_PUBLIC_KEY_RETRIEVAL'),
   },
   // Handed to the wasm module with every request
   app: {

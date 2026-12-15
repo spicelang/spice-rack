@@ -24,6 +24,8 @@ x-app-environment: &app-environment
   DB_HOST: db
   DB_USER: rack
   DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+  # The database is only reachable over the private compose network, so fetching its RSA key without TLS is acceptable
+  DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"
   VIRTUAL_PORT: "8080"
   LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:-}
   GITHUB_TOKEN: ${GITHUB_TOKEN:-}

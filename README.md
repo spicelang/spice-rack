@@ -125,6 +125,7 @@ Without nginx (own proxy): publish port 8080 of `app`, set `TRUST_PROXY=1` only 
 |---|---|
 | `BASE_URL` | Public URL (OAuth redirect, sitemap, cookies are `Secure` for https) |
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | MySQL connection |
+| `DB_ALLOW_PUBLIC_KEY_RETRIEVAL` | `true` lets the host fetch MySQL's RSA key for `caching_sha2_password` without TLS (set in the compose files, where the database is only on the private network); keep it off for databases reached over an untrusted network |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | OAuth app for sign-in |
 | `GITHUB_TOKEN` | optional token for the background sync (raises the API limit from 60 to 5000 requests/hour) |
 | `ADMIN_LOGINS` | comma separated GitHub logins that are admins (applied at sign-in) |
