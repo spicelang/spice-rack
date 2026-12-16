@@ -5,6 +5,7 @@ import "./json";
 import "./core";
 import "./layout";
 import "./search";
+import "spice_packages/manifest/manifest";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // JSON API (/api/v1) and the counted download endpoint
@@ -94,7 +95,7 @@ p writeVersion(JsonWriter& w, JV v, const String& packageName, JV deps) {
     w.key("dependencies");
     w.beginObject();
     for JV d = deps.first(); d.exists(); d = d.after() {
-        if d.getStr("version") != v.getStr("version") || d.getNum("dev") == 1l { continue; }
+        if d.getStr("package_name") != packageName || d.getStr("version") != v.getStr("version") || d.getNum("dev") == 1l { continue; }
         w.kStr(d.getStr("dep_name"), d.getStr("constraint_text"));
     }
     w.endObject();
@@ -116,7 +117,7 @@ public f<String> handleApiPackage(Ctx& ctx, const String& name) {
         versions.ps(name);
         versions.sql(" ORDER BY v.published_at DESC, v.id DESC");
         batch.query(versions);
-        Sql deps = Sql("SELECT v.version, d.dep_name, d.constraint_text, d.dev FROM package_dependencies d JOIN package_versions v ON v.id = d.version_id JOIN packages p ON p.id = v.package_id WHERE p.name = ");
+        Sql deps = Sql("SELECT p.name AS package_name, v.version, d.dep_name, d.constraint_text, d.dev FROM package_dependencies d JOIN package_versions v ON v.id = d.version_id JOIN packages p ON p.id = v.package_id WHERE p.name = ");
         deps.ps(name);
         batch.query(deps);
         return batch.finish();
@@ -140,6 +141,95 @@ public f<String> handleApiPackage(Ctx& ctx, const String& name) {
 }
 
 /**
+ * Upper bound of package names per bulk request
+ */
+const unsigned long MAX_BULK_NAMES = 50l;
+
+/**
+ * Append `(?, ?, …)` with one parameter per name
+ */
+p appendNameList(Sql& sql, const Vector<String>& names) {
+    sql.sql("(");
+    for unsigned long i = 0l; i < names.getSize(); i++ {
+        if i > 0l { sql.sql(", "); }
+        sql.ps(names.get(i));
+    }
+    sql.sql(")");
+}
+
+/**
+ * GET /api/v1/bulk?names=a,b,c: the same data as /api/v1/packages/{name} for several packages in one request.
+ * Answers with `packages` (in the order requested) and `missing` (names that are not in the registry).
+ */
+public f<String> handleApiBulk(Ctx& ctx) {
+    // Guards run again on every step; they are cheap and deterministic
+    const Vector<String> requested = split(ctx.query.get("names"), ',');
+    Vector<String> names;
+    for unsigned long i = 0l; i < requested.getSize(); i++ {
+        const String name = trimmed(requested.get(i));
+        if name.isEmpty() { continue; }
+        if !isValidRegistryName(name) { return apiError(ctx, 400, String("Invalid package name: ") + head(name, 64l)); }
+        bool seen = false;
+        for unsigned long j = 0l; j < names.getSize(); j++ { if names.get(j) == name { seen = true; } }
+        if !seen { names.pushBack(name); }
+    }
+    if names.getSize() == 0l { return apiError(ctx, 400, String("Missing query parameter: names")); }
+    if names.getSize() > MAX_BULK_NAMES { return apiError(ctx, 400, String("Too many package names (at most 50)")); }
+
+    if ctx.step() == 0 {
+        Batch batch;
+        Sql info = Sql("SELECT p.name, p.description, p.repo_owner, p.repo_name, p.repo_path, p.homepage, p.license, p.stars, p.downloads_total, p.updated_at, p.created_at, u.login AS owner_login, " +
+                       String("lv.version AS latest_version, (SELECT GROUP_CONCAT(t.tag ORDER BY t.tag SEPARATOR ',') FROM package_tags t WHERE t.package_id = p.id) AS tags ") +
+                       "FROM packages p JOIN users u ON u.id = p.owner_id LEFT JOIN package_versions lv ON lv.id = p.latest_version_id WHERE p.name IN ");
+        appendNameList(info, names);
+        batch.query(info);
+        Sql versions = Sql("SELECT p.name AS package_name, v.version, v.tag_name, v.prerelease, v.published_at, v.downloads FROM package_versions v JOIN packages p ON p.id = v.package_id WHERE p.name IN ");
+        appendNameList(versions, names);
+        versions.sql(" ORDER BY v.published_at DESC, v.id DESC");
+        batch.query(versions);
+        Sql deps = Sql("SELECT p.name AS package_name, v.version, d.dep_name, d.constraint_text, d.dev FROM package_dependencies d JOIN package_versions v ON v.id = d.version_id JOIN packages p ON p.id = v.package_id WHERE p.name IN ");
+        appendNameList(deps, names);
+        batch.query(deps);
+        return batch.finish();
+    }
+    JV infoRows = ctx.rows(0, 0l);
+    JV versionRows = ctx.rows(0, 1l);
+    JV deps = ctx.rows(0, 2l);
+    JsonWriter w;
+    JsonWriter missing;
+    w.beginObject();
+    w.key("packages");
+    w.beginArray();
+    missing.beginArray();
+    for unsigned long i = 0l; i < names.getSize(); i++ {
+        const String name = names.get(i);
+        bool found = false;
+        for JV info = infoRows.first(); info.exists(); info = info.after() {
+            if info.getStr("name") != name { continue; }
+            found = true;
+            w.beginObject();
+            w.key("package");
+            writePackageSummary(w, info, ctx.config.baseUrl);
+            w.key("versions");
+            w.beginArray();
+            for JV v = versionRows.first(); v.exists(); v = v.after() {
+                if v.getStr("package_name") == name { writeVersion(w, v, name, deps); }
+            }
+            w.endArray();
+            w.endObject();
+        }
+        if !found { missing.str(name); }
+    }
+    w.endArray();
+    missing.endArray();
+    w.key("missing");
+    w.raw(missing.finish());
+    w.endObject();
+    apiHeaders(ctx);
+    return ctx.jsonBody(200, w.finish());
+}
+
+/**
  * GET /api/v1/packages/{name}/versions/{version}  (version may be "latest")
  */
 public f<String> handleApiVersion(Ctx& ctx, const String& name, const String& version) {
@@ -150,7 +240,7 @@ public f<String> handleApiVersion(Ctx& ctx, const String& name, const String& ve
         if version == "latest" { sql.sql(" AND v.id = p.latest_version_id"); }
         else { sql.sql(" AND v.version = "); sql.ps(version); }
         batch.query(sql);
-        Sql deps = Sql("SELECT v.version, d.dep_name, d.constraint_text, d.dev FROM package_dependencies d JOIN package_versions v ON v.id = d.version_id JOIN packages p ON p.id = v.package_id WHERE p.name = ");
+        Sql deps = Sql("SELECT p.name AS package_name, v.version, d.dep_name, d.constraint_text, d.dev FROM package_dependencies d JOIN package_versions v ON v.id = d.version_id JOIN packages p ON p.id = v.package_id WHERE p.name = ");
         deps.ps(name);
         if version == "latest" { deps.sql(" AND v.id = p.latest_version_id"); }
         else { deps.sql(" AND v.version = "); deps.ps(version); }

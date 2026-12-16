@@ -537,6 +537,15 @@ describe('Spice Rack', { skip }, () => {
     assert.equal(after.package.downloads, 2);
     assert.equal(after.versions.find((x) => x.version === '1.2.0').downloads, 2);
 
+    const bulk = JSON.parse((await anon.get('/api/v1/bulk?names=json-parser,nope,http-client,json-parser')).text);
+    assert.deepEqual(bulk.packages.map((x) => x.package.name), ['json-parser', 'http-client']);
+    assert.deepEqual(bulk.missing, ['nope']);
+    assert.equal(bulk.packages[0].versions.length, 3);
+    assert.deepEqual(bulk.packages[0].versions.find((x) => x.version === '1.2.0').dependencies, { 'http-client': '^1.0.0', ghost: '>=1.0.0' });
+    assert.equal((await anon.get('/api/v1/bulk')).status, 400);
+    assert.equal((await anon.get('/api/v1/bulk?names=Bad%20Name')).status, 400);
+    assert.equal((await anon.post('/api/v1/bulk?names=json-parser', {})).status, 405);
+
     const tags = JSON.parse((await anon.get('/api/v1/tags')).text);
     assert.ok(tags.some((t) => t.tag === 'json'));
     const stats = JSON.parse((await anon.get('/api/v1/stats')).text);

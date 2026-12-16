@@ -50,6 +50,7 @@ f<String> routeApi(Ctx& ctx, const Vector<String>& segments) {
         }
         return handleApiNotFound(ctx);
     }
+    if resource == "bulk" && count == 3l { return handleApiBulk(ctx); }
     if resource == "tags" && count == 3l { return handleApiTags(ctx); }
     if resource == "stats" && count == 3l { return handleApiStats(ctx); }
     return handleApiNotFound(ctx);
