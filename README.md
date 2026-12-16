@@ -164,7 +164,7 @@ are the ones whose tag starts with the directory, as full path or last segment, 
 repository. The download is still the archive of the whole repository; the API reports the directory as `path`.
 
 API: `GET /api/v1/packages?q=&tag=&owner=&sort=&page=` · `/api/v1/packages/{name}` · `/api/v1/packages/{name}/versions/{version|latest}`
-· `…/download` (counts the download, redirects to the GitHub archive) · `/api/v1/tags` · `/api/v1/stats`.
+· `…/download` (counts the download, redirects to the GitHub archive) · `/api/v1/bulk?names=a,b,c` (up to 50 packages with their versions in one request; unknown names are listed under `missing`) · `/api/v1/tags` · `/api/v1/stats`.
 
 ## Development
 
