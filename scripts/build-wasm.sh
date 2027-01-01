@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Compiles the Spice sources in src/ to build/rack.wasm.
 #
-# The Spice driver picks `mold` as linker if it is installed, which cannot link WebAssembly. So only the compile step of
-# the driver is used (it leaves one object file per module in its cache) and wasm-ld links them.
+# The Spice driver only compiles (one object file per module), wasm-ld links. The driver could link as well, but not with
+# the exports and memory layout the host needs.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,17 +13,15 @@ OUT="${1:-$ROOT/build/rack.wasm}"
 
 [ -n "$WASM_LD" ] || { echo "wasm-ld not found (install lld)" >&2; exit 1; }
 
-mkdir -p "$(dirname "$OUT")" "$ROOT/build"
-cd "$ROOT/build"
+# Start from an empty directory, so that no object file of a module that no longer exists gets linked
+OBJ_DIR="$ROOT/build/obj"
+rm -rf "$OBJ_DIR"
+mkdir -p "$(dirname "$OUT")" "$OBJ_DIR"
+cd "$OBJ_DIR"
 
-# The failing link step prints the full linker command, which lists every object file of the build
-LOG="$("$SPICE" build $OPT --no-entry --target-arch=wasm32 "$ROOT/src/main.spice" -o rack.wasm.tmp 2>&1 || true)"
-if echo "$LOG" | grep -q -E "\[Error\|(Parser|Semantic|Compiler|Lexer)"; then
-  echo "$LOG" >&2
-  exit 1
-fi
-OBJECTS="$(echo "$LOG" | grep '^Linker command:' | grep -o '[^ ]*\.o' || true)"
-[ -n "$OBJECTS" ] || { echo "Spice compilation failed:" >&2; echo "$LOG" >&2; exit 1; }
+# wasm32-unknown-unknown is a target without OS, so this is a freestanding build
+"$SPICE" build $OPT --no-entry --target=wasm32-unknown-unknown --output-container=obj "$ROOT/src/main.spice" -o rack.o
+mapfile -t OBJECTS < <(find . -name '*.o' | sort)
 
 # Everything the host may call is a public `rack*` function of the Spice sources
 EXPORTS="$(grep -rhoE 'public (f<[^>]+>|p) rack[A-Za-z0-9]+' "$ROOT/src" | awk '{print "--export=" $NF}' | tr '\n' ' ')"
@@ -31,5 +29,5 @@ EXPORTS="$(grep -rhoE 'public (f<[^>]+>|p) rack[A-Za-z0-9]+' "$ROOT/src" | awk '
 # shellcheck disable=SC2086
 "$WASM_LD" --no-entry --allow-undefined $EXPORTS -z stack-size=1048576 --export=__heap_base --gc-sections --strip-all \
   --initial-memory="${INITIAL_MEMORY:-268435456}" --max-memory="${INITIAL_MEMORY:-268435456}" \
-  -o "$OUT" $OBJECTS
+  -o "$OUT" "${OBJECTS[@]}"
 echo "Built $OUT ($(wc -c < "$OUT") bytes)"

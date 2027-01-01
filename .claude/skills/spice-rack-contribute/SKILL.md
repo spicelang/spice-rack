@@ -91,7 +91,7 @@ git checkout <type>/<slug>             # continue on the branch
 Run the same checks as CI (details in the `spice-rack-build-test` skill):
 
 ```sh
-"$SPICE" test src/tests.spice                         # 1. Spice unit tests
+"$SPICE" build --test-main src/tests.spice -o build/tests && build/tests   # 1. Spice unit tests
 scripts/build-wasm.sh                                 # 2. wasm build
 (cd host && npm ci && npm run lint)                   # 3. ESLint + Stylelint
 (cd host && E2E_DB_PORT=3307 E2E_DB_NAME=rack_test npm test)   # 4. template check + e2e tests
@@ -115,7 +115,7 @@ PR description template:
 
 ## How it was validated
 <!-- Exact commands run + outcome, e.g.: -->
-- `spice test src/tests.spice` — all pass
+- `spice build --test-main src/tests.spice -o build/tests && build/tests` — all pass
 - `scripts/build-wasm.sh` — builds
 - `cd host && npm run lint && E2E_DB_NAME=rack_test npm test` — all pass
 
@@ -142,7 +142,7 @@ title as headline. Write clean incremental commits on your branch so the reviewe
 
 - [ ] Branch named `<type>/<slug>` with an allowed type and a descriptive slug
 - [ ] All commits have a short descriptive headline (no type prefix)
-- [ ] Spice unit tests pass (`spice test src/tests.spice`)
+- [ ] Spice unit tests pass (`spice build --test-main src/tests.spice -o build/tests && build/tests`)
 - [ ] wasm module builds (`scripts/build-wasm.sh`)
 - [ ] Lint passes (`cd host && npm run lint`)
 - [ ] Host tests pass, including e2e against a `_test` database

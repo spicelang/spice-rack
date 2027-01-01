@@ -93,10 +93,6 @@ public f<String> lower(const String& input) {
     return acc;
 }
 
-public f<bool> isSpaceChar(char c) {
-    return c == ' ' || c == '\t' || c == '\n' || c == '\r';
-}
-
 public f<String> joinPath(const Vector<String>& parts, string separator) {
     String acc;
     const unsigned long count = parts.getSize();

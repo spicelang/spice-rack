@@ -7,6 +7,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SPICE="${SPICE:-spice}"
 SHAKER="${SHAKER:-spice-shaker}"
 (cd "$ROOT/src" && "$SHAKER" sync)
-"$SPICE" test "$ROOT/src/tests.spice"
+# `spice test` would also check every other file below src/, including the wasm-only libc.spice, which only compiles
+# freestanding. So build the test main for what tests.spice imports and run it.
+"$SPICE" build --test-main "$ROOT/src/tests.spice" -o "$ROOT/build/tests"
+"$ROOT/build/tests"
 "$ROOT/scripts/build-wasm.sh"
 (cd "$ROOT/host" && npm test)

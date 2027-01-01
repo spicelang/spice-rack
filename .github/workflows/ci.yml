@@ -34,7 +34,7 @@ jobs:
       - name: Set up Spice
         uses: spicelang/spice-setup-action@v1
         with:
-          spice-version: 0.30.1
+          spice-version: 0.32.0
 
       # The Spice release ships the package manager next to the compiler. It has to reproduce the committed lock file.
       - name: Install Spice packages
@@ -44,7 +44,10 @@ jobs:
           git diff --exit-code -- spice.lock
 
       - name: Spice unit tests
-        run: spice test src/tests.spice
+        # Not `spice test`: it also checks the wasm-only src/libc.spice, which only compiles freestanding
+        run: |
+          spice build --test-main src/tests.spice -o build/tests
+          build/tests
 
       - name: Build the WebAssembly module
         run: scripts/build-wasm.sh

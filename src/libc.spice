@@ -1,8 +1,8 @@
 // Minimal libc replacement for the wasm32 build.
 //
-// WebAssembly modules cannot link against the C library, but the Spice runtime and std (String, Vector, ...) rely on
-// a handful of its functions. The freestanding runtime of Spice brings memcpy, memmove, memset, memcmp, bcmp, strlen and
-// strcmp; the others are provided here. Memory is handed out by a bump allocator over a region the host
+// wasm32-unknown-unknown has no C library, so Spice compiles for it in freestanding mode. Its runtime brings memcpy,
+// memmove, memset, memcmp, bcmp, strlen and strcmp; the program provides the allocator, the panic handler and, for the
+// template package, snprintf. Memory is handed out by a bump allocator over a region the host
 // passes in via rackInit(). Since every request is handled by a stateless call, the host simply resets the arena
 // before each request, so free() can be a no-op and there is no fragmentation to worry about.
 
@@ -81,17 +81,12 @@ public f<heap byte*> realloc(heap byte* ptr, unsigned long size) {
 // Provided by the host: aborts the current request with the given message
 ext p hostAbort(string);
 
-#[core.compiler.mangle = false]
-public p exit(int code) {
-    hostAbort("The Spice runtime requested to exit");
+// Failed assertions and other panics of the Spice code end up here. The host turns them into an error for the request.
+#[core.compiler.panicHandler, core.compiler.noReturn]
+p onPanic(string message, string file, unsigned int line) {
+    hostAbort(message);
+    while true {}
 }
-
-// The runtime prints diagnostics to stderr. There is no stderr in the browser, so just swallow it.
-#[core.compiler.mangle = false]
-public f<int> fprintf(byte* stream, string format, byte* args) { return 0; }
-
-#[core.compiler.mangle = false]
-public f<unsigned int> fwrite(byte* data, unsigned int size, unsigned int count, byte* stream) { return count; }
 
 /**
  * Value of a digit or letter in bases up to 36, or 99 for anything else
@@ -104,77 +99,8 @@ f<int> digitValue(byte b) {
     return 99;
 }
 
-// Used by the TOML parser of the std for integers. The end pointer is not supported, the std never asks for it.
-#[core.compiler.mangle = false]
-public f<long> strtoll(string s, char** end, int base) {
-    long value = 0l;
-    unsafe {
-        byte* bytes = cast<byte*>(s);
-        unsigned long i = 0l;
-        while bytes[i] == cast<byte>(32) || bytes[i] == cast<byte>(9) { i++; }
-        const bool negative = bytes[i] == cast<byte>(45);
-        if negative || bytes[i] == cast<byte>(43) { i++; }
-        while digitValue(bytes[i]) < base {
-            value = value * cast<long>(base) + cast<long>(digitValue(bytes[i]));
-            i++;
-        }
-        if negative { value = -value; }
-    }
-    return value;
-}
-
-// Used by the TOML parser of the std for floats ("1.5", "-2e10", "inf", "nan"). Exact rounding is not needed here.
-#[core.compiler.mangle = false]
-public f<double> strtod(string s, char** end) {
-    double value = 0.0;
-    unsafe {
-        byte* bytes = cast<byte*>(s);
-        unsigned long i = 0l;
-        while bytes[i] == cast<byte>(32) || bytes[i] == cast<byte>(9) { i++; }
-        const bool negative = bytes[i] == cast<byte>(45);
-        if negative || bytes[i] == cast<byte>(43) { i++; }
-        double zero = 0.0;
-        if digitValue(bytes[i]) == 23 && digitValue(bytes[i + 1l]) == 10 {  // "nan"
-            return zero / zero;
-        }
-        if digitValue(bytes[i]) == 18 && digitValue(bytes[i + 1l]) == 23 {  // "inf"
-            value = 1.0 / zero;
-        } else {
-            while digitValue(bytes[i]) < 10 {
-                value = value * 10.0 + cast<double>(digitValue(bytes[i]));
-                i++;
-            }
-            int exponent = 0;
-            if bytes[i] == cast<byte>(46) {
-                i++;
-                while digitValue(bytes[i]) < 10 {
-                    value = value * 10.0 + cast<double>(digitValue(bytes[i]));
-                    exponent--;
-                    i++;
-                }
-            }
-            if digitValue(bytes[i]) == 14 {  // 'e' or 'E'
-                i++;
-                const bool negativeExp = bytes[i] == cast<byte>(45);
-                if negativeExp || bytes[i] == cast<byte>(43) { i++; }
-                int given = 0;
-                while digitValue(bytes[i]) < 10 && given < 10000 {
-                    given = given * 10 + digitValue(bytes[i]);
-                    i++;
-                }
-                exponent += negativeExp ? -given : given;
-            }
-            while exponent > 0 { value *= 10.0; exponent--; }
-            while exponent < 0 { value /= 10.0; exponent++; }
-        }
-        if negative { value = -value; }
-    }
-    return value;
-}
-
 // ---------------------------------------------------------------------------------------------------------------------
-// snprintf, which the std uses to turn numbers into text (toString in std/type/type-conversion, e.g. via the template
-// package).
+// snprintf, which the template package uses to format floating point numbers.
 //
 // Supports the flags - + space # 0, width and precision (also as *), the length modifiers hh h l ll z j t L and the
 // conversions d i u o x X c s p f F e E g G and %%. The variadic arguments arrive as the address of a buffer in which

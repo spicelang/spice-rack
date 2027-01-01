@@ -1,4 +1,5 @@
 import "std/data/vector";
+import "std/text/analysis";
 import "./util";
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -54,7 +55,7 @@ public type JV struct {
 
 p Json.skipWs() {
     const unsigned long len = this.src.getLength();
-    while this.pos < len && isSpaceChar(this.src[this.pos]) { this.pos++; }
+    while this.pos < len && isWhitespace(this.src[this.pos]) { this.pos++; }
 }
 
 f<bool> Json.matchWord(string word) {

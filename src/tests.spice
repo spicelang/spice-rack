@@ -1,4 +1,4 @@
-// Entry point for the native unit tests: `spice test src/tests.spice`
+// Entry point for the native unit tests: `spice build --test-main src/tests.spice -o build/tests && build/tests`
 import "./util";
 import "./json";
 import "./core";
