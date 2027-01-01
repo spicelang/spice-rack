@@ -41,7 +41,7 @@ browser ──HTTP──▶ host/app.mjs ──▶ rackStep(envelope JSON) ─�
 |------|---------|-------|
 | wasm exports, router | `src/main.spice` | `rackStep`, `route`, `routeApi`. Every `public` `rack*` function is exported by `scripts/build-wasm.sh` |
 | Request context, SQL builder, batches, responses | `src/core.spice` | `Ctx`, `Sql` (`ps`/`pn` = placeholder + param), `Batch`, `Ctx.respond` & friends |
-| libc shim for wasm | `src/libc.spice` | Bump allocator, `strtoll`/`strtod`, `snprintf` (number formatting of the std), … that the Spice runtime needs. `memcpy`, `strlen` & co. come with Spice's freestanding runtime |
+| Freestanding support for wasm | `src/libc.spice` | Bump allocator, panic handler and `snprintf` (for the template package). `memcpy`, `strlen` & co. come with Spice's freestanding runtime |
 | Shared helpers | `src/util.spice` | String/URL helpers, `packageNameRule` (the name rule `isValidRegistryName` of the `manifest` package in words) |
 | JSON | `src/json.spice` | `JV` (read-only view of parsed JSON) and `JsonWriter` |
 | Templates | `src/template.spice`, `src/layout.spice`, `templates/` | `View` and `TemplateSet` over the `template` package (Rack's filters, `stripIndentation`); `renderPage` wraps a page in `templates/layout.html` |
@@ -55,7 +55,7 @@ browser ──HTTP──▶ host/app.mjs ──▶ rackStep(envelope JSON) ─�
 | Semver | `semver` package (`src/spice_packages/semver/semver.spice`) | Versions and constraint rules, shared with Spice Shaker; see Cross-repo contracts |
 | Spice packages | `src/spice.toml`, `src/spice.lock` | Dependencies of the Spice code, installed to `src/spice_packages/` (git-ignored) with `cd src && spice-shaker sync` |
 | Code highlighting | `src/highlight.spice` | Spice code blocks in READMEs and changelogs |
-| Native unit test entry | `src/tests.spice` | Imports every module so `spice test` runs all `#[test]` functions |
+| Native unit test entry | `src/tests.spice` | Imports every module so the test build (`--test-main`) runs all `#[test]` functions |
 | Host | `host/app.mjs` (HTTP server, step loop, static files, security headers), `runtime.mjs` (wasm wrapper), `effects.mjs`, `database.mjs` (pool, migrations), `templates.mjs`, `avatars.mjs`, `ratelimit.mjs`, `config.mjs` (env vars) | |
 | Schema | `db/migrations/NNN_*.sql` | Applied once each, in file name order, on startup (`schema_migrations` table) |
 | Browser assets | `public/` | `style.css` and the only scripts: `theme.js`, `dismiss.js`, `local-time.js`, `copy-code.js` (CSP is `script-src 'self'`) |

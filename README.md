@@ -48,9 +48,9 @@ server-rendered HTML + one CSS file; the only scripts are `public/theme.js` (lig
 `public/dismiss.js` (closes green notices), `public/local-time.js` (shows times of day in the visitor's timezone) and
 `public/copy-code.js` (copy buttons on the code blocks of READMEs and changelogs).
 
-Because WebAssembly has no libc, `src/libc.spice` provides the handful of C functions the Spice runtime needs (a bump allocator
-that is reset for every call, `strtoll`, `snprintf`, ...); `memcpy` and the other memory and string functions come with the
-freestanding runtime of Spice. See `scripts/build-wasm.sh` for why `wasm-ld` is invoked directly.
+The wasm module is a freestanding Spice build without libc: `src/libc.spice` provides the allocator (a bump allocator that
+is reset for every call), the panic handler and `snprintf` for the template package; `memcpy` and the other memory and string
+functions come with the freestanding runtime of Spice. See `scripts/build-wasm.sh` for why `wasm-ld` is invoked directly.
 
 ```
 src/            Spice sources (main.spice = router and wasm exports, one file per area; unit tests sit next to the code)
@@ -154,8 +154,7 @@ The manifest format is specified by the [manifest package](https://github.com/sp
 [Spice Shaker](https://github.com/spicelang/spice-shaker), the Spice package manager, uses as well. The registry only lists the registry
 dependencies of `[dependencies]` and `[dev-dependencies]`; GitHub and path dependencies are skipped, and so are dependencies with an
 invalid name or version constraint. `readManifest` in `src/github.spice` reads a manifest with the package and keeps its valid parts even
-if others are invalid. The package uses the TOML parser of the std (for the wasm build, `src/libc.spice` provides the `strtoll`/`strtod`
-it needs).
+if others are invalid. The package uses the TOML parser of the std.
 
 **Several packages in one repository** (like [spicelang/packages](https://github.com/spicelang/packages)): every package lives in its
 own directory (`packages/github`) with its own `spice.toml` and README, and is created with that directory (`repo_path`). Its releases
@@ -171,7 +170,7 @@ API: `GET /api/v1/packages?q=&tag=&owner=&sort=&page=` · `/api/v1/packages/{nam
 ```bash
 (cd src && spice-shaker sync)         # Spice packages of src/spice.lock (semver) -> src/spice_packages
 scripts/build-wasm.sh                 # needs the spice compiler (SPICE=/path/to/spice) and wasm-ld (package lld)
-spice test src/tests.spice            # Spice unit tests
+spice build --test-main src/tests.spice -o build/tests && build/tests   # Spice unit tests
 cd host && npm install
 docker run -d --name rack-db -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=rack_test -e MYSQL_USER=rack -e MYSQL_PASSWORD=rack -p 3307:3306 mysql:26.7
 E2E_DB_PORT=3307 E2E_DB_NAME=rack_test npm test   # end-to-end: real wasm + MySQL, mocked GitHub

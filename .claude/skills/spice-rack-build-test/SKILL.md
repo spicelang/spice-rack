@@ -29,10 +29,11 @@ The unit tests and the wasm build import the `semver` package from there, so run
 ## Spice unit tests (native, fast)
 
 ```sh
-"$SPICE" test src/tests.spice
+"$SPICE" build --test-main src/tests.spice -o build/tests && build/tests
 ```
 
-`src/tests.spice` imports every module, so all `#[test]` functions next to the code run. A new module with tests must
+Don't use `spice test`: it also checks every other file below `src/`, including the wasm-only `libc.spice`, which only
+compiles freestanding. `src/tests.spice` imports every module, so all `#[test]` functions next to the code run. A new module with tests must
 be added to its imports. The `#[test]` functions of the Spice packages run as well.
 
 ## Build the WebAssembly module
@@ -41,9 +42,9 @@ be added to its imports. The `#[test]` functions of the Spice packages run as we
 scripts/build-wasm.sh                 # -> build/rack.wasm   (OPT=-O0 for a faster debug build)
 ```
 
-The script uses only the compile step of the Spice driver (the driver would pick `mold`, which cannot link wasm),
-parses the object files from the printed linker command and links them with `wasm-ld`. Every `public` function named
-`rack*` in `src/` is exported. A Spice compile error is printed and fails the script.
+The script compiles for `wasm32-unknown-unknown` (a freestanding build) with `--output-container=obj` and links the
+object files with `wasm-ld` itself, to control exports and memory layout. Every `public` function named `rack*` in
+`src/` is exported.
 
 ## Host tests
 

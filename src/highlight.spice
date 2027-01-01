@@ -10,7 +10,7 @@ import "./util";
 const string KEYWORDS = "f p if do as for ext heap else case type enum cast const while break union alias signed inline public switch assert import return struct unsafe compose default foreach unsigned continue operator interface fallthrough";
 const string PRIMITIVE_TYPES = "int short long byte char string bool double dyn";
 const string CONSTANTS = "true false nil";
-const string BUILTINS = "printf sizeof alignof len panic";
+const string BUILTINS = "printf sizeof alignof len panic typeid syscall asm move static_assert";
 
 /**
  * Whether `code[from..to)` is one of the space separated words of `list`
